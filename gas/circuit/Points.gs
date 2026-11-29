@@ -10,6 +10,7 @@
  *  포인트 = 누적(+만 더함, 줄지 않음 → 뱃지 기준) / 남은 포인트 = (체력 누적 − 선물로 쓴 것) + 수학 남은  (2026-11-13 지갑 하나로)
  *  숫자는 '포인트규칙' 탭에서 고침(없으면 처음 부를 때 기본값으로 만듦). 고친 뒤 rebuildPoints() 한 번 실행하면 지난 것도 새 규칙으로 다시 계산
  *  시작일 2026-10-19 (스마트스포츠 시스템을 쓰기 시작한 무렵)
+ *  내용(S열)은 갈래마다 한 줄 "아이콘 갈래 +점수: 내용" (2026-11-18). 지난 줄까지 바꾸려면 rebuildPoints() 한 번
  *
  *  탭 (setupPoints()가 만듦)
  *   포인트     : A 날짜 · B 학년 · C 반 · D 번호 · E 이름 · F 이메일 · G 종목P · H 도장P · I 모둠P · J 연속P · K 경신P · L 자세P · M 합계
@@ -252,7 +253,7 @@ function pointCompute_(ss, from, to, only) {
       if (newCount) STAMP_EX.filter(ex => !ex.bonus && stampByCount_(ex, d, ctx.crit) && stampExOn_(ex, d)).forEach(ex => {
         const n = (((best[st.id] || {})[d] || {})[ex.key + '#n']) || 0, cmin = ctx.crit[ex.key].countMin;
         const extra = cmin > 0 && n >= cmin ? Math.floor((n - cmin) / cmin + 1e-9) : 0;
-        if (extra) { exP += extra * R['추가 횟수']; exList.push(`${ex.name} ${n}회 +${extra}`); }
+        if (extra) { exP += extra * R['추가 횟수']; exList.push(`${ex.name} ${n}회(+${extra})`); }
       });
       const km = (ctx.bike[st.id] || {})[d] || 0;
       const bkP = pointBikeP_(km, stampBikeKm_(st.grade, d), d, R);   // 11/22~ 통과하면 탄 거리 전체 × 0.5 (그 전은 넘은 만큼)
@@ -274,10 +275,29 @@ function pointCompute_(ss, from, to, only) {
       const pAc = accList.length * R['바른 자세'];
       const total = pEx + pSt + pG + pSk + pPb + pAc;
       if (!total) return;
-      const memo = [pass + bkPass ? `종목 ${pass + bkPass}` : '', sqP ? `스쿼트 ${sqN}회 ${sqP}P` : '', rpP ? `줄넘기 ${rpN}회 ${rpP}P` : '', exP ? `추가: ${exList.join(' · ')} ${exP}P` : '', bkP ? `자전거 ${Math.round(km * 10) / 10}km ${bkP}P` : '', cdP ? `${cdList.join(' · ')} ${cdP}P` : '',
-        mrSec ? `아침달리기 ${mrunFmt_(mrSec)}` + (mrPb ? ' 경신' : '') + (mrSkP ? ` 연속 ${mrStreak}일` : '') + ` ${mrP + mrPbP + mrSkP}P` : '', s === 100 ? '완벽 도장' : s ? '도장' : '', g === 100 ? '완벽 모둠 도장' : g ? '모둠 도장' : '',
-        pSk - mrSkP ? `연속 ${streak}일` : '', pbList.length ? '경신: ' + pbList.join(', ') : '', accList.length ? '자세: ' + accList.join(', ') : '']
-        .filter(Boolean).join(' · ');
+      // 내용 글: 갈래마다 한 줄 "아이콘 갈래 +점수: 내용" (2026-11-18). 줄의 점수를 모두 더하면 합계와 같음
+      const f1 = v => Math.round(v * 10) / 10;
+      const line = (icon, label, p, items) => (p || items.length)
+        ? `${icon} ${label}${p ? ' +' + f1(p) + 'P' : ''}${items.length ? ': ' + items.join(' · ') : ''}` : '';
+      const addItems = [].concat(
+        sqP ? [`스쿼트 ${sqN}회(+${sqP})`] : [],
+        rpP ? [`줄넘기 ${rpN}회(+${rpP})`] : [],
+        exList);
+      const cardioItems = [].concat(cdList, bkP ? [`자전거 ${f1(km)}km`] : []);
+      const runItems = mrSec ? [mrunFmt_(mrSec)].concat(mrPb ? ['경신'] : [], mrSkP ? [`연속 ${mrStreak}일`] : []) : [];
+      const stampItems = [].concat(
+        s === 100 ? ['완벽 도장'] : s ? ['도장'] : [],
+        g === 100 ? ['완벽 모둠 도장'] : g ? ['모둠 도장'] : [],
+        pSk - mrSkP ? [`연속 ${streak}일`] : []);
+      const memo = [
+        pass + bkPass ? line('✅', `통과 ${pass + bkPass}종목`, (pass + bkPass) * R['종목 통과'], []) : '',
+        line('➕', '추가', sqP + rpP + exP, addItems),
+        line('🏃', '유산소', cdP + bkP, cardioItems),
+        mrSec ? line('🌅', '아침달리기', mrP + mrPbP + mrSkP, runItems) : '',
+        line('🏅', '도장', pSt + pG + pSk - mrSkP, stampItems),
+        pbList.length ? line('📈', '경신', pPb - mrPbP, pbList) : '',
+        accList.length ? line('🎯', `자세 ${accList.length}종목`, pAc, accList) : ''
+      ].filter(Boolean).join('\n');
       rows.push([d, st.grade, st.cls, st.no, st.name, st.id + SQUAT_CONFIG.DOMAIN, pEx, pSt, pG, pSk, pPb, pAc, total,
         s, g, s ? streak : 0, pbList.length + (mrPb ? 1 : 0), accList.length, memo]);
     });
@@ -318,6 +338,14 @@ function pointLedger_(ss) {
   return sh;
 }
 
+/** 줄 지우기. 시트는 고정 행(제목) 아래 줄을 모두 지우는 것을 막으므로,
+ *  지울 줄이 시트 끝까지 닿으면 맨 아래에 빈 줄 하나를 먼저 붙이고 지움 (2026-11-18) */
+function pointDeleteRows_(sh, start, n) {
+  if (n <= 0) return;
+  if (start + n - 1 >= sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
+  sh.deleteRows(start, n);
+}
+
 /** from 이후 원장 줄을 지우고 새로 계산해 씀 (to = 어제) */
 function pointWrite_(ss, from, to) {
   const sh = pointLedger_(ss);
@@ -326,7 +354,7 @@ function pointWrite_(ss, from, to) {
   if (last > 1) {
     const ds = sh.getRange(2, 1, last - 1, 1).getValues().map(r => r[0] instanceof Date ? stampFmt_(r[0], 'yyyy-MM-dd') : String(r[0]).slice(0, 10));
     const keep = ds.filter(d => d && d < from).length;         // 날짜 순서로 쌓이므로 앞쪽만 남김
-    if (last - 1 > keep) sh.deleteRows(2 + keep, last - 1 - keep);
+    if (last - 1 > keep) pointDeleteRows_(sh, 2 + keep, last - 1 - keep);
   }
   if (rows.length) {
     const start = sh.getLastRow() + 1;
@@ -353,10 +381,10 @@ function pointsNightly() {
 /** 처음 한 번, 또는 규칙 숫자를 고친 뒤: 시작일(POINT.FROM)부터 어제까지 모두 다시 계산 (편집기에서 실행) */
 function rebuildPoints() {
   const ss = SpreadsheetApp.getActiveSpreadsheet(), t0 = Date.now();
-  CacheService.getScriptCache().remove('prule3');
+  CacheService.getScriptCache().remove('prule6');                     // 규칙 캐시 이름과 맞춤 (2026-11-18 prule5, 2026-11-22 prule6)
   const yest = stampFmt_(new Date(Date.now() - 864e5), 'yyyy-MM-dd');
   const sh = pointLedger_(ss);
-  if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);   // 시작일 전 줄까지 모두 지우고 새로
+  if (sh.getLastRow() > 1) pointDeleteRows_(sh, 2, sh.getLastRow() - 1);   // 시작일 전 줄까지 모두 지우고 새로
   const n = pointWrite_(ss, POINT.FROM, yest);
   pointsReport_(ss);
   Logger.log(`${POINT.FROM}~${yest} 다시 계산: ${n}줄, ${Math.round((Date.now() - t0) / 1000)}초`);

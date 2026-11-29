@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('Styles'); ?>
+</head>
+<body>
+<div id="app"><div class="loading">불러오는 중…</div></div>
+
+<script>
+const FACES = ['', '😄', '🙂', '😐', '😣', '🥵'];
+let T = null;
+const F = { cls: '', group: '' };
+const app = document.getElementById('app');
+
+function run(fn, ...args) {
+  return new Promise((res, rej) =>
+    google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmt(v, k) {
+  const d = T.items[k].decimals || 0;
+  return d ? Number(v).toFixed(d) : String(Math.round(v));
+}
+// 평균은 소수 한 자리 더
+function favg(v, k) { return Number(v).toFixed((T.items[k].decimals || 0) + 1); }
+function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
+function dateLabel(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return `${m}월 ${d}일 (${'일월화수목금토'[new Date(y, m - 1, d).getDay()]})`;
+}
+const byName = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
+
+async function load(date) {
+  app.innerHTML = '<div class="loading">불러오는 중…</div>';
+  try {
+    T = await run('getTeacherData', date || '');
+    render();
+  } catch (e) {
+    app.innerHTML = `<main class="screen"><div class="error-box"><p>${esc(e.message || e)}</p>
+      <button class="plain-btn" onclick="load()">다시 불러오기</button></div></main>`;
+  }
+}
+
+function diffTag(diff, k) {
+  if (diff == null) return '';
+  const r = Math.round(diff * 100) / 100;
+  return r > 0 ? `<span class="d up">▲${favg(r, k)}</span>`
+    : r < 0 ? `<span class="d down">▼${favg(-r, k)}</span>`
+    : '<span class="d same">=</span>';
+}
+
+function cell(c, k) {
+  if (!c) return '<td class="empty">–</td>';
+  let d = '';
+  if (c.prev != null) {
+    const diff = Math.round((c.v - c.prev) * 10) / 10;
+    d = diff > 0 ? `<span class="d up">▲${fmt(diff, k)}</span>`
+      : diff < 0 ? `<span class="d down">▼${fmt(-diff, k)}</span>`
+      : '<span class="d same">=</span>';
+  }
+  return `<td><span class="v">${fmt(c.v, k)}</span>${d}</td>`;
+}
+
+const hasRec = r => Object.values(r.cells).some(Boolean);
+
+/* 모둠 한 줄 통계: 인원, 항목별 평균과 평균 변화, 영역별 평균 힘든 정도 */
+function groupStats(rows) {
+  const st = { total: rows.length, done: rows.filter(hasRec).length, items: {}, rpe: {} };
+  Object.keys(T.items).forEach(k => {
+    const cs = rows.map(r => r.cells[k]).filter(Boolean);
+    const withPrev = cs.filter(c => c.prev != null);
+    st.items[k] = {
+      n: cs.length,
+      sum: cs.reduce((x, c) => x + c.v, 0),
+      avg: mean(cs.map(c => c.v)),
+      diff: mean(withPrev.map(c => c.v - c.prev)),   // 1인 평균 변화
+    };
+  });
+  T.areas.forEach(a => { st.rpe[a.id] = mean(rows.map(r => r.rpe[a.id]).filter(Boolean)); });
+  return st;
+}
+
+function summaryRow(label, st, key, extraClass) {
+  const itemCells = T.areas.map(a =>
+    a.items.map(k => {
+      const s = st.items[k];
+      if (s.avg == null) return '<td class="empty">–</td>';
+      if (T.items[k].groupAgg === 'sum') {
+        const total = fmt(s.sum, k).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return `<td><span class="v">${total}</span>${diffTag(s.diff, k)}<span class="n">${s.n}명 · 1인 ${favg(s.avg, k)}</span></td>`;
+      }
+      return `<td><span class="v">${favg(s.avg, k)}</span>${diffTag(s.diff, k)}<span class="n">${s.n}명</span></td>`;
+    }).join('') +
+    (st.rpe[a.id] == null ? '<td class="empty">–</td>'
+      : `<td class="rpe-cell">${FACES[Math.round(st.rpe[a.id])]}<span class="n">${st.rpe[a.id].toFixed(1)}</span></td>`)
+  ).join('');
+  const labelCell = key == null
+    ? `<td class="name"><b>${esc(label)}</b></td>`
+    : `<td class="name"><button class="g-btn${F.group === key ? ' on' : ''}" data-group="${esc(key)}">${esc(label)}</button></td>`;
+  return `<tr class="${extraClass || ''}">${labelCell}<td>${st.done} / ${st.total}</td>${itemCells}</tr>`;
+}
+
+function headRows(firstCols, summary) {
+  const groupHead = T.areas.map(a =>
+    `<th class="grp" colspan="${a.items.length + 1}" style="--c:${a.color}">${a.icon} ${a.name}</th>`).join('');
+  const itemHead = T.areas.map(a =>
+    a.items.map(k => {
+      const it = T.items[k];
+      const tag = summary ? (it.groupAgg === 'sum' ? '합계 · ' : '평균 · ') : '';
+      return `<th>${esc(it.short)}<br>(${tag}${it.unit})</th>`;
+    }).join('') + `<th>힘든 정도${summary ? '<br>(평균)' : ''}</th>`).join('');
+  return `<tr>${firstCols.map(c => `<th rowspan="2"${c === '이름' || c === '모둠' ? ' class="name"' : ''}>${c}</th>`).join('')}${groupHead}</tr><tr>${itemHead}</tr>`;
+}
+
+function render() {
+  const classes = Array.from(new Set(T.rows.map(r => r.cls).filter(Boolean))).sort(byName);
+  const clsRows = T.rows.filter(r => !F.cls || r.cls === F.cls);
+  const groups = Array.from(new Set(clsRows.map(r => r.group).filter(Boolean))).sort(byName);
+  if (F.group && !groups.includes(F.group) && F.group !== '미지정') F.group = '';
+  const hasGroups = groups.length > 0;
+  const noGroup = clsRows.filter(r => !r.group);
+
+  // 모둠 통계 표
+  let sumBody = groups.map(g => summaryRow(g, groupStats(clsRows.filter(r => r.group === g)), g)).join('');
+  if (hasGroups && noGroup.length) sumBody += summaryRow('미지정', groupStats(noGroup), '미지정');
+  sumBody += summaryRow('전체', groupStats(clsRows), null, 'total');
+
+  // 학생 표
+  const rows = clsRows.filter(r => !F.group || (F.group === '미지정' ? !r.group : r.group === F.group));
+  const done = rows.filter(hasRec).length;
+  const dates = T.dates.length ? T.dates : [T.date];
+
+  const body = rows.map(r => `
+    <tr class="${hasRec(r) ? '' : 'none'}">
+      <td>${esc(r.no)}</td>
+      <td class="name">${esc(r.name)}</td>
+      <td class="name">${esc(r.group) || '<span class="empty">–</span>'}</td>
+      ${T.areas.map(a =>
+        a.items.map(k => cell(r.cells[k], k)).join('') +
+        `<td class="rpe-cell" title="${r.rpe[a.id] ? esc(T.rpe[r.rpe[a.id]]) : ''}">${r.rpe[a.id] ? FACES[r.rpe[a.id]] : '<span class="empty">–</span>'}</td>`
+      ).join('')}
+    </tr>`).join('');
+
+  app.innerHTML = `
+  <main class="t-wrap">
+    <header class="t-top">
+      <div>
+        <h1 class="t-title">체력 기록 한눈에 보기</h1>
+        <p class="t-count">${dateLabel(T.date)} · ▲▼는 지난 기록과 비교</p>
+      </div>
+      <div class="t-ctrl">
+        <select id="date" aria-label="날짜">${dates.map(d =>
+          `<option value="${d}"${d === T.date ? ' selected' : ''}>${dateLabel(d)}</option>`).join('')}</select>
+        ${classes.length > 1 ? `<select id="cls" aria-label="반"><option value="">전체 반</option>${classes.map(c =>
+          `<option${c === F.cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
+        <button id="reload">새로고침</button>
+        <a href="${esc(T.url)}">학생 화면</a>
+      </div>
+    </header>
+
+    <section class="t-section">
+      <h2 class="t-h2">모둠별 평균</h2>
+      ${hasGroups ? '' : '<p class="t-hint">학생명단 E열(모둠)에 모둠 이름을 적으면 모둠별로 나뉘어 나타나요.</p>'}
+      <div class="t-scroll sum">
+        <table>
+          <thead>${headRows(['모둠', '기록 인원'], true)}</thead>
+          <tbody>${sumBody}</tbody>
+        </table>
+      </div>
+      <p class="t-hint">줄넘기·자전거는 모둠 총합, 나머지는 평균이에요. ▲▼는 모든 항목에서 1인 평균 변화라 인원이 달라도 공정하게 비교할 수 있어요. 모둠 이름을 누르면 아래 표가 그 모둠만 보여줘요.</p>
+    </section>
+
+    <section class="t-section">
+      <h2 class="t-h2">${F.group ? esc(F.group) + ' 학생' : '학생별 기록'} <span class="t-sub">기록 ${done}명 / ${rows.length}명</span>
+        ${F.group ? '<button class="g-clear" id="clear">전체 보기</button>' : ''}</h2>
+      <div class="t-scroll">
+        <table>
+          <thead>${headRows(['번호', '이름', '모둠'])}</thead>
+          <tbody>${body || '<tr><td colspan="20">학생명단 시트에 학생을 추가해 주세요.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+  </main>`;
+
+  document.getElementById('date').onchange = e => load(e.target.value);
+  document.getElementById('reload').onclick = () => load(T.date);
+  const cls = document.getElementById('cls');
+  if (cls) cls.onchange = e => { F.cls = e.target.value; F.group = ''; render(); };
+  app.querySelectorAll('.g-btn').forEach(b => b.onclick = () => {
+    F.group = F.group === b.dataset.group ? '' : b.dataset.group;
+    render();
+  });
+  const clear = document.getElementById('clear');
+  if (clear) clear.onclick = () => { F.group = ''; render(); };
+}
+
+load();
+</script>
+</body>
+</html>

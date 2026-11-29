@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('Styles'); ?>
+</head>
+<body>
+<div id="app"><div class="loading">불러오는 중…</div></div>
+
+<script>
+const FACES = ['', '😄', '🙂', '😐', '😣', '🥵'];
+let D = null;
+const S = { area: null, values: {}, rpe: null, saving: false, error: '' };
+const app = document.getElementById('app');
+
+function run(fn, ...args) {
+  return new Promise((res, rej) =>
+    google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmt(v, k) {
+  const d = D.items[k].decimals || 0;
+  return d ? Number(v).toFixed(d) : String(Math.round(v));
+}
+function dateLabel(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return `${m}월 ${d}일 ${'일월화수목금토'[new Date(y, m - 1, d).getDay()]}요일`;
+}
+
+async function boot() {
+  app.innerHTML = '<div class="loading">불러오는 중…</div>';
+  try {
+    D = await run('getInitData');
+    home();
+  } catch (e) {
+    showError(e.message || String(e));
+  }
+}
+
+function showError(msg) {
+  app.innerHTML = `<main class="screen"><div class="error-box"><p>${esc(msg)}</p>
+    <button class="plain-btn" id="retry">다시 불러오기</button></div></main>`;
+  document.getElementById('retry').onclick = boot;
+}
+
+/* ───── 홈 ───── */
+function home() {
+  S.area = null;
+  app.innerHTML = `
+  <main class="screen home">
+    <header class="home-top">
+      <div>
+        <p class="hello">${esc(D.user.name)}${D.user.cls ? `<span class="cls">${esc(D.user.cls)}</span>` : ''}</p>
+        <p class="today">${dateLabel(D.today)}</p>
+      </div>
+      ${D.isTeacher ? `<a class="teacher-link" href="${esc(D.url)}?page=teacher" target="_blank" rel="noopener">선생님 화면</a>` : ''}
+    </header>
+    <h1 class="home-q">방금 끝낸 운동을 눌러요</h1>
+    <div class="area-list">${D.areas.map(areaBtn).join('')}</div>
+    ${D.user.inRoster ? '' : '<p class="notice">학생 명단에 없는 계정이에요. 선생님께 알려 주세요.</p>'}
+  </main>`;
+  app.querySelectorAll('[data-area]').forEach(b => b.onclick = () => openArea(b.dataset.area));
+  window.scrollTo(0, 0);
+}
+
+function areaBtn(a) {
+  const done = D.doneAreas.includes(a.id);
+  const sub = a.items.map(k => D.items[k].short).join(', ');
+  return `<button class="area-btn${done ? ' done' : ''}" data-area="${a.id}" style="--c:${a.color}">
+    <span class="a-icon" aria-hidden="true">${a.icon}</span>
+    <span><span class="a-name">${a.name}</span><span class="a-sub">${sub}</span></span>
+    <span class="a-state">${done ? '✓ 오늘 기록함' : '기록하기'}</span>
+  </button>`;
+}
+
+/* ───── 입력 ───── */
+function openArea(id) {
+  const a = D.areas.find(x => x.id === id);
+  S.area = a; S.rpe = null; S.values = {}; S.saving = false; S.error = '';
+  a.items.forEach(k => {
+    const t = D.stats[k].today;
+    S.values[k] = t == null ? '' : fmt(t, k);
+  });
+  const edited = D.doneAreas.includes(a.id);
+
+  app.innerHTML = `
+  <main class="screen input" style="--c:${a.color}">
+    <header class="band">
+      <button class="back" id="back">‹ 처음으로</button>
+      <h1 class="band-title"><span aria-hidden="true">${a.icon}</span> ${a.name}</h1>
+      ${edited ? '<p class="band-note">오늘 기록이 있어요. 다시 저장하면 새 기록으로 바뀌어요.</p>' : ''}
+    </header>
+    <div class="fields">${a.items.map(field).join('')}</div>
+    <section class="rpe">
+      <h2 class="rpe-q">지금 얼마나 힘든가요?</h2>
+      <div class="faces">${[1, 2, 3, 4, 5].map(n => `
+        <button class="face" data-rpe="${n}" aria-pressed="false">
+          <span class="f-emoji" aria-hidden="true">${FACES[n]}</span>
+          <span class="f-label">${D.rpe[n]}</span>
+        </button>`).join('')}
+      </div>
+    </section>
+    <div class="savebar"><div class="savebar-in">
+      <p class="save-err" id="save-err" hidden></p>
+      <button class="save" id="save"></button>
+    </div></div>
+  </main>`;
+
+  document.getElementById('back').onclick = home;
+  document.getElementById('save').onclick = save;
+
+  app.querySelectorAll('input[data-k]').forEach(inp => {
+    inp.addEventListener('focus', () => inp.select());
+    inp.addEventListener('input', () => {
+      const k = inp.dataset.k, dec = D.items[k].decimals;
+      let v = inp.value.replace(dec ? /[^0-9.]/g : /[^0-9]/g, '');
+      const p = v.split('.');
+      if (p.length > 2) v = p[0] + '.' + p.slice(1).join('');
+      if (v !== inp.value) inp.value = v;
+      S.values[k] = v;
+      updateSave();
+    });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  });
+
+  app.querySelectorAll('.step').forEach(b => b.onclick = () => {
+    const k = b.dataset.k, it = D.items[k], s = Number(b.dataset.s);
+    const raw = S.values[k];
+    // 빈칸이면 지난 기록에서 출발
+    const base = raw === '' || isNaN(Number(raw)) ? (D.stats[k].prev ?? 0) : Number(raw);
+    let v = Math.round((base + s) * 10 ** it.decimals) / 10 ** it.decimals;
+    v = Math.min(it.max, Math.max(it.min, v));
+    S.values[k] = fmt(v, k);
+    document.getElementById('in-' + k).value = S.values[k];
+    updateSave();
+  });
+
+  app.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    S.values[k] = b.dataset.v;
+    app.querySelectorAll(`.choice[data-k="${k}"]`).forEach(x =>
+      x.setAttribute('aria-pressed', String(x === b)));
+    updateSave();
+  });
+
+  app.querySelectorAll('.face').forEach(b => b.onclick = () => {
+    S.rpe = Number(b.dataset.rpe);
+    app.querySelectorAll('.face').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    updateSave();
+  });
+
+  updateSave();
+  window.scrollTo(0, 0);
+}
+
+function stepBtn(k, s) {
+  const label = (s > 0 ? '+' : '−') + Math.abs(s);
+  return `<button class="step" data-k="${k}" data-s="${s}" aria-label="${label}">${label}</button>`;
+}
+
+function field(k) {
+  const it = D.items[k], st = D.stats[k];
+  const prev = st.prev == null ? '첫 기록' : `지난번 ${fmt(st.prev, k)}${it.unit}`;
+  let control;
+  if (it.choices) {
+    control = `<div class="choices">${it.choices.map(c => `
+      <button class="choice" data-k="${k}" data-v="${c}" aria-pressed="${S.values[k] === String(c)}">${c}<small>${it.unit}</small></button>`).join('')}
+    </div>`;
+  } else {
+    const minus = it.steps.map(s => stepBtn(k, -s)).join('');
+    const plus = it.steps.slice().reverse().map(s => stepBtn(k, s)).join('');
+    control = `<div class="stepper">${minus}
+      <label class="num"><input id="in-${k}" data-k="${k}" type="text"
+        inputmode="${it.decimals ? 'decimal' : 'numeric'}" autocomplete="off"
+        value="${esc(S.values[k])}" placeholder="0" aria-label="${esc(it.name)}">
+        <span class="unit">${it.unit}</span></label>
+      ${plus}</div>`;
+  }
+  return `<div class="field" id="f-${k}">
+    <div class="f-head"><span class="f-name">${it.name}</span><span class="f-prev">${prev}</span></div>
+    ${control}
+    ${it.hint ? `<p class="f-hint">${esc(it.hint)}</p>` : ''}
+    <p class="f-err" hidden></p>
+  </div>`;
+}
+
+function updateSave() {
+  const btn = document.getElementById('save');
+  if (!btn) return;
+  let missing = false, bad = false;
+  S.area.items.forEach(k => {
+    const it = D.items[k], raw = S.values[k], n = Number(raw);
+    const empty = raw === '' || raw === '.' || isNaN(n);
+    const out = !empty && (n < it.min || n > it.max);
+    if (empty) missing = true;
+    if (out) bad = true;
+    const f = document.getElementById('f-' + k);
+    f.classList.toggle('bad', out);
+    const err = f.querySelector('.f-err');
+    err.hidden = !out;
+    err.textContent = out ? `${it.min}~${it.max}${it.unit} 사이로 입력해요` : '';
+  });
+  const errEl = document.getElementById('save-err');
+  errEl.hidden = !S.error;
+  errEl.textContent = S.error;
+
+  btn.disabled = missing || bad || !S.rpe || S.saving;
+  btn.textContent =
+    S.saving ? '저장하는 중…' :
+    bad ? '숫자를 확인해요' :
+    missing ? (S.area.items.length > 1 ? '기록을 모두 입력해요' : '기록을 입력해요') :
+    !S.rpe ? '힘든 정도를 골라요' : '기록 저장';
+}
+
+async function save() {
+  if (S.saving) return;
+  S.saving = true; S.error = '';
+  updateSave();
+  const values = {};
+  S.area.items.forEach(k => values[k] = Number(S.values[k]));
+  try {
+    const res = await run('saveRecord', { area: S.area.id, values, rpe: S.rpe });
+    feedback(res);
+  } catch (e) {
+    S.saving = false;
+    S.error = (e && e.message) ? e.message : '저장하지 못했어요. 다시 눌러 주세요.';
+    updateSave();
+  }
+}
+
+/* ───── 피드백 ───── */
+function feedback(res) {
+  const a = S.area;
+  if (!D.doneAreas.includes(a.id)) D.doneAreas.push(a.id);
+  res.results.forEach(r => { D.stats[r.key].today = r.value; });
+
+  const up = res.results.some(r => r.diff > 0);
+  const down = res.results.some(r => r.diff < 0);
+  const best = res.results.some(r => r.isBest);
+  const allFirst = res.results.every(r => r.first);
+  const [emoji, head] =
+    best ? ['🏆', '최고 기록이에요!'] :
+    up ? ['📈', '지난번보다 늘었어요!'] :
+    allFirst ? ['✅', '첫 기록을 저장했어요'] :
+    ['💪', '끝까지 해냈어요'];
+
+  app.innerHTML = `
+  <main class="screen fb" style="--c:${a.color}">
+    <header class="fb-hero">
+      <span class="fb-emoji" aria-hidden="true">${emoji}</span>
+      <h1>${head}</h1>
+      <p>${a.name} 기록을 저장했어요</p>
+    </header>
+    <div class="results">${res.results.map(resultCard).join('')}</div>
+    <section class="coach">
+      <span class="coach-face" aria-hidden="true">${FACES[res.rpe]}</span>
+      <p>${coach(res, up, down)}</p>
+    </section>
+    <button class="save" id="home">다른 운동 기록하기</button>
+  </main>`;
+  document.getElementById('home').onclick = home;
+  window.scrollTo(0, 0);
+}
+
+function resultCard(r) {
+  const k = r.key, it = D.items[k];
+  const cmp =
+    r.first ? '<span class="cmp">첫 기록이에요</span>' :
+    r.diff > 0 ? `<span class="cmp up">지난번보다 +${fmt(r.diff, k)}${it.unit}</span>` :
+    r.diff < 0 ? `<span class="cmp down">지난번보다 ${fmt(r.diff, k)}${it.unit}</span>` :
+    '<span class="cmp">지난번과 같아요</span>';
+  let goal = '';
+  if (it.goal) {
+    const pct = Math.min(100, Math.round(r.value / it.goal * 100));
+    const txt = r.value >= it.goal
+      ? `목표 ${fmt(it.goal, k)}${it.unit} 달성!`
+      : `목표 ${fmt(it.goal, k)}${it.unit}까지 ${fmt(it.goal - r.value, k)}${it.unit} 남았어요`;
+    goal = `<div class="goal"><div class="goal-bar"><i style="width:${pct}%"></i></div><p class="goal-txt">${txt}</p></div>`;
+  }
+  return `<div class="r-card">
+    <div class="r-name">${it.name}${r.isBest ? '<span class="badge">최고 기록</span>' : ''}</div>
+    <div class="r-val">${fmt(r.value, k)}<small>${it.unit}</small></div>
+    ${cmp}${goal}
+  </div>`;
+}
+
+function coach(res, up, down) {
+  const r = res.rpe, p = res.prevRpe;
+  if (p && r < p && up) return '지난번보다 덜 힘들었는데 기록은 늘었어요. 체력이 좋아지고 있다는 뜻이에요!';
+  if (r >= 5) return '정말 힘들었죠? 물을 마시고 천천히 숨을 고르세요. 다음에는 쉬는 때를 미리 정해 두면 끝까지 더 편하게 할 수 있어요.';
+  if (r === 4) return up
+    ? '힘들었지만 기록을 올렸어요. 강도를 알맞게 높였어요. 물 마시고 숨 고르기!'
+    : '힘든 만큼 열심히 했어요. 다음에는 처음부터 속도를 나눠서 조절해 봐요.';
+  if (r === 3) return down
+    ? '기록은 조금 줄었지만, 몸 상태에 맞게 조절한 것도 잘한 거예요.'
+    : '알맞은 강도로 운동했어요. 지금 이 느낌을 기억해 두세요.';
+  return '여유가 있었네요. 다음에는 조금 더 빠르게, 조금 더 많이 도전해 봐요.';
+}
+
+boot();
+</script>
+</body>
+</html>
