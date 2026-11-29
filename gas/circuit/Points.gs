@@ -654,15 +654,17 @@ function pointsReport() { pointsReport_(SpreadsheetApp.getActiveSpreadsheet()); 
 /* ===== 운동 시간 (2026-10-27) =====
  *  종목 탭의 측정시간 열을 학생별로 더함 → 누적(10월 19일부터)·이달·오늘
  *  포인트 원장과 따로, 실시간(2분 캐시). 실내자전거(km만 있음)는 아직 빠짐 → 나중에 보완
- *  열 위치는 Stamp.gs STAMP_EX의 time */
-const POINT_TIME_EX = STAMP_EX.filter(ex => ex.sheet).map(ex => ({ sheet: ex.sheet, time: ex.time }));
+ *  열 위치는 Stamp.gs STAMP_EX의 time
+ *  함수로 둠(2026-11-30): clasp는 파일을 이름순으로 올려 Points.gs가 Stamp.gs보다 먼저 읽힘.
+ *  맨 위에서 STAMP_EX를 바로 쓰면 웹앱 전체가 멈춤 → 다른 파일의 값은 함수 안에서만 읽습니다 */
+function pointTimeEx_() { return STAMP_EX.filter(ex => ex.sheet).map(ex => ({ sheet: ex.sheet, time: ex.time })); }
 const POINT_TIME_MAX = 3600;     // 한 기록이 1시간을 넘으면 잘못 누른 것으로 보고 1시간까지만
 
 function pointTimeAll_(ss) {
   const out = {};
   const dayOf = v => v instanceof Date ? stampFmt_(v, 'yyyy-MM-dd') : String(v).trim().slice(0, 10);
   const now = new Date(), today = stampFmt_(now, 'yyyy-MM-dd'), month = today.slice(0, 7);
-  POINT_TIME_EX.forEach(ex => {
+  pointTimeEx_().forEach(ex => {
     const sh = ss.getSheetByName(ex.sheet); if (!sh) return;
     const n = sh.getLastRow() - 1; if (n < 1) return;
     sh.getRange(2, 1, n, ex.time + 1).getValues().forEach(r => {
