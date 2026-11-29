@@ -4,7 +4,7 @@
 
 ## 2026-11-30
 
-- **GAS 웹앱 전체 멈춤 고침**(선생님: 모든 기기에서 QR·아이디 로그인 안 됨, 다른 메뉴도 연결 끊김): 11-29 12:52 첫 자동 배포(@123)부터 모든 요청이 `ReferenceError: STAMP_EX is not defined (Points 658행)`. 원인: `Points.gs` 맨 위 `const POINT_TIME_EX = STAMP_EX…`가 다른 파일(`Stamp.gs`) 값을 불러올 때 바로 읽음. 편집기에서는 Stamp가 Points보다 앞이라 괜찮았지만 clasp는 파일을 **이름순**으로 올려 Points가 먼저 읽힘 → 프로젝트를 읽다가 멈춰 doGet까지 못 감. 고침: `pointTimeEx_()` 함수로 바꿔 쓸 때 읽음. 이름순으로 모든 .gs를 불러오는 점검(`node`, 구글 서비스는 가짜)으로 확인. 규칙 추가: 맨 위(전역)에서 다른 파일의 값을 바로 쓰지 않음.
+- **GAS 웹앱 전체 멈춤 고침**(선생님: 모든 기기에서 QR·아이디 로그인 안 됨, 다른 메뉴도 연결 끊김): 11-29 12:52 첫 자동 배포(@123)부터 모든 요청이 `ReferenceError: STAMP_EX is not defined (Points 658행)`. 원인: `Points.gs` 맨 위 `const POINT_TIME_EX = STAMP_EX…`가 다른 파일(`Stamp.gs`) 값을 불러올 때 바로 읽음. 편집기에서는 Stamp가 Points보다 앞이라 괜찮았지만 clasp는 파일을 **이름순**으로 올려 Points가 먼저 읽힘 → 프로젝트를 읽다가 멈춰 doGet까지 못 감. 고침: `pointTimeEx_()` 함수로 바꿔 쓸 때 읽음. 이름순으로 모든 .gs를 불러오는 점검(`node`, 구글 서비스는 가짜)으로 확인. 규칙 추가: 맨 위(전역)에서 다른 파일의 값을 바로 쓰지 않음. 자동 배포는 clasp 인증 만료(`invalid_rapt`, 학교 구글 재인증 정책)로 실패 → Claude가 선생님 크롬에서 편집기에 같은 내용을 넣고 **버전 124**로 같은 주소에 배포, `action=list`·`student` 응답 정상 확인. `CLASPRC_JSON` 다시 로그인 필요.
 
 ## 2026-11-29
 
