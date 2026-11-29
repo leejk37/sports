@@ -168,7 +168,7 @@
 1. `gas/circuit/<운동>.gs` — `appendRow([...])` 순서와 `create…Sheet_`의 제목 줄
 2. `gas/circuit/Dashboard.gs` — `DASH_EX`의 `email`·`value`·`pbBy` 번호 (자세 오류 열이면 `Feedback.gs` `FB_EX`·`Rank.gs` `RANK_EX`도)
 3. `gas/circuit/Stamp.gs` — `STAMP_EX`의 `time`(측정시간 열 번호)
-4. GAS 배포 관리 → 수정 → **새 버전**
+4. main에 병합하면 자동 배포(Actions 'GAS 배포 (circuit)' 초록 체크 확인)
 
 ## 올리면 안 되는 것
 
