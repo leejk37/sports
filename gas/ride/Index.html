@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인도어라이딩 기록판</title>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Saira+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #e9eef3;
+    --board: #ffffff;
+    --ink: #13202e;
+    --muted: #5d6b7a;
+    --rule: #d6dee6;
+    --track: #1d3557;      /* 벨로드롬 트랙 남색 */
+    --yellow: #ffd21f;
+    --green: #1fa45b;
+    --pink: #f0609e;
+    --blue: #2f6fe4;
+    --dot: #e2302f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: 'IBM Plex Sans KR', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 상단 트랙 띠 */
+  .top {
+    background: var(--track);
+    color: #fff;
+    padding: 18px 16px 16px;
+    border-bottom: 6px solid var(--yellow);
+  }
+  .top-inner {
+    max-width: 1180px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; align-items: baseline;
+    justify-content: space-between; gap: 6px 20px;
+  }
+  h1 {
+    font-family: 'Do Hyeon', sans-serif; font-weight: 400;
+    font-size: clamp(26px, 4.2vw, 40px); line-height: 1.1;
+  }
+  .updated { font-size: 14px; color: #b9c7d8; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 28px; }
+
+  /* 휴대폰용 기간 탭 */
+  .tabs { display: none; gap: 6px; margin-bottom: 14px; }
+  .tabs button {
+    flex: 1; font: 700 15px 'IBM Plex Sans KR', sans-serif;
+    padding: 10px 4px; border: 2px solid var(--track); border-radius: 999px;
+    background: transparent; color: var(--track); cursor: pointer;
+  }
+  .tabs button[aria-pressed="true"] { background: var(--track); color: #fff; }
+  .tabs button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+  /* 기간별 3열 */
+  .periods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .period > h2 {
+    font-family: 'Do Hyeon', sans-serif; font-weight: 400;
+    font-size: 24px; color: var(--track);
+    display: flex; align-items: baseline; gap: 10px;
+    padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid var(--track);
+  }
+  .period > h2 small { font-family: 'IBM Plex Sans KR', sans-serif; font-size: 14px; color: var(--muted); }
+
+  .board {
+    background: var(--board);
+    border-radius: 6px;
+    border-top: 8px solid var(--c);
+    padding: 12px 14px 6px;
+    margin-bottom: 16px;
+  }
+  .board-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .board-head svg { width: 30px; height: 26px; flex: none; }
+  .board-head h3 { font-size: 18px; font-weight: 700; }
+  .board-head p { font-size: 13px; color: var(--muted); margin-left: auto; text-align: right; }
+
+  ol { list-style: none; }
+  li {
+    display: grid; grid-template-columns: 30px 1fr auto;
+    align-items: center; gap: 10px;
+    padding: 8px 2px; border-top: 1px solid var(--rule);
+  }
+  li:first-child { border-top: none; }
+  .rank { font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 22px; color: var(--muted); text-align: center; }
+  .name { font-weight: 700; font-size: 20px; letter-spacing: -0.3px; }
+  .cls { font-size: 14px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .val { text-align: right; white-space: nowrap; line-height: 1.1; }
+  .val b { font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 24px; }
+  .val .u { font-size: 13px; color: var(--muted); margin-left: 2px; }
+  .val .sub { display: block; font-size: 12px; color: var(--muted); }
+
+  /* 1위: 저지를 입은 줄 */
+  li.leader {
+    grid-template-columns: 30px 1fr auto;
+    background: var(--tint);
+    border-radius: 4px; padding: 12px 8px; margin: 2px -6px 4px;
+  }
+  li.leader .rank { color: var(--ink); font-size: 26px; }
+  li.leader .name { font-size: 25px; }
+  li.leader .val b { font-size: 32px; }
+  li.leader + li { border-top: none; }
+
+  .empty { padding: 20px 0 22px; text-align: center; color: var(--muted); font-size: 14px; }
+  #status { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  @media (max-width: 860px) {
+    .tabs { display: flex; }
+    .periods { grid-template-columns: 1fr; }
+    .period { display: none; }
+    .period.on { display: block; }
+    .period > h2 { font-size: 20px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    li.leader { animation: lead .5s ease-out both; }
+    @keyframes lead { from { opacity: 0; transform: translateX(-8px); } }
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="top-inner">
+      <h1>청평초 인도어라이딩 기록판</h1>
+      <div class="updated" id="updated"></div>
+    </div>
+  </div>
+
+  <main>
+    <div class="tabs" role="group" aria-label="기간 선택">
+      <button type="button" data-p="season" aria-pressed="false">2026 시즌</button>
+      <button type="button" data-p="month" aria-pressed="false">이번 달</button>
+      <button type="button" data-p="week" aria-pressed="true">이번 주</button>
+    </div>
+    <div id="status">기록을 불러오는 중입니다.</div>
+    <div class="periods" id="periods"></div>
+  </main>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+        <rect width="7" height="7" fill="#fff"/><circle cx="3.5" cy="3.5" r="2" fill="#e2302f"/>
+      </pattern>
+    </defs>
+  </svg>
+
+<script>
+  // 기간 → 순위판 2개. 각 순위판은 사이클 대회의 '저지' 색을 하나씩 가짐
+  const PERIODS = [
+    { id: 'season', title: d => d.year + ' 시즌', boards: [
+      { key: 'totalDistance', title: '누적 거리',  jersey: '노란 저지', c: '#ffd21f', tint: '#fff5c7' },
+      { key: 'participation', title: '참여 일수',  jersey: '초록 저지', c: '#1fa45b', tint: '#dcf3e5' } ] },
+    { id: 'month', title: d => '이번 달', note: d => d.period.monthLabel + ', 운영 ' + d.period.monthOpDays + '일', boards: [
+      { key: 'monthDistance',   title: '거리',   jersey: '분홍 저지',   c: '#f0609e', tint: '#fde3ee' },
+      { key: 'monthAttendance', title: '출석률', jersey: '물방울 저지', c: '#e2302f', tint: '#fde4e3', dots: true } ] },
+    { id: 'week', title: d => '이번 주', note: d => d.period.weekLabel + ', 운영 ' + d.period.weekOpDays + '일', boards: [
+      { key: 'weekDistance',   title: '거리',   jersey: '파란 저지', c: '#2f6fe4', tint: '#e0eafc' },
+      { key: 'weekAttendance', title: '출석률', jersey: '흰 저지',   c: '#9aa7b4', tint: '#eef2f6', white: true } ] }
+  ];
+
+  const JERSEY = 'M10 2 4 5 1 12 6 14 7 11V27H25V11L26 14 31 12 28 5 22 2C21 5 19 6 16 6 13 6 11 5 10 2Z';
+  function jerseySvg(b) {
+    const fill = b.dots ? 'url(#dots)' : b.white ? '#fff' : b.c;
+    const stroke = (b.dots || b.white) ? '#9aa7b4' : 'none';
+    return `<svg viewBox="0 0 32 28" aria-hidden="true"><path d="${JERSEY}" fill="${fill}" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  function boardHtml(d, b, emptyMsg) {
+    const list = (d.rankings && d.rankings[b.key]) || [];
+    const rows = list.length ? list.map(r => `
+      <li class="${r.rank === 1 ? 'leader' : ''}">
+        <span class="rank">${r.rank}</span>
+        <span><span class="name">${esc(r.name)}</span><span class="cls">${esc(r.grade)}${esc(r.className)}</span></span>
+        <span class="val"><b>${esc(r.value)}</b><span class="u">${esc(r.unit)}</span>${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</span>
+      </li>`).join('') : `<div class="empty">${emptyMsg}</div>`;
+    return `<section class="board" style="--c:${b.c};--tint:${b.tint}">
+      <div class="board-head">${jerseySvg(b)}<h3>${b.title}</h3><p>1위는 ${b.jersey}</p></div>
+      <ol>${rows}</ol>
+    </section>`;
+  }
+
+  function render(json) {
+    const d = typeof json === 'string' ? JSON.parse(json) : json;
+    document.getElementById('status').remove();
+    document.getElementById('updated').textContent = d.updateTime || '';
+
+    document.getElementById('periods').innerHTML = PERIODS.map(p => `
+      <div class="period" data-p="${p.id}">
+        <h2>${esc(p.title(d))}${p.note ? `<small>${esc(p.note(d))}</small>` : ''}</h2>
+        ${p.boards.map(b => boardHtml(d, b, p.id === 'week' ? '이번 주 첫 기록을 기다리고 있어요.' : '아직 기록이 없어요.')).join('')}
+      </div>`).join('');
+    select('week');
+  }
+
+  function select(id) {
+    document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === id));
+    document.querySelectorAll('.period').forEach(p => p.classList.toggle('on', p.dataset.p === id));
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => select(b.dataset.p)));
+
+  function fail(err) {
+    document.getElementById('status').textContent =
+      '기록을 불러오지 못했습니다. 잠시 후 새로고침해 주세요. (' + ((err && err.message) || err) + ')';
+  }
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run.withSuccessHandler(render).withFailureHandler(fail).getDashboardData();
+  } else if (window.PREVIEW_DATA) {
+    render(window.PREVIEW_DATA);
+  }
+</script>
+</body>
+</html>
