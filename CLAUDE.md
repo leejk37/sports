@@ -52,8 +52,12 @@
 | 옛 입퇴실(통합 완료, 보관용) | `AKfycbzV_zxlkSiqSJ_lvgv3z7WkLuFr-nOtS8pY-JDqWBduKi07cLiiX7acZiFAahxL_DtmEw` | `gas/checkin/` |
 
 - 스프레드시트: `26_청평_스마트스포츠실` (옛 이름 `26_4해_서킷트레이닝`). 이름을 바꿔도 GAS 연결은 그대로입니다.
-- GAS 코드를 고치면 **배포 관리 → 수정 → 새 버전**으로 다시 배포해야 같은 주소에 반영됩니다.
-- 저장소의 `gas/` 폴더가 원본입니다. 편집기에서 고쳤다면 저장소에도 똑같이 반영합니다.
+- **자동 배포**(2026-11-29~): main의 `gas/circuit/` 또는 `gas/ride/`가 바뀌면 GitHub Actions(`gas-deploy-circuit.yml`·`gas-deploy-ride.yml`)가 `clasp push` → `clasp redeploy 배포ID`로 **같은 주소에 새 버전**을 배포합니다. 손으로 다시 배포는 Actions → 'GAS 배포 (circuit|ride)' → Run workflow. 결과는 Actions 탭(초록 체크)과 편집기 '배포 관리'의 버전 번호로 확인.
+  - 연결: 폴더마다 `.clasp.json`(스크립트 ID), 인증은 저장소 Secrets `CLASPRC_JSON`(학교 계정 clasp 3.4.1 로그인 파일). `.clasp.json`만 바뀌면 배포하지 않음
+  - 편집기 코드를 저장소로 가져오기: Actions → 'GAS 가져오기' → Run workflow → 요약의 링크로 PR (main은 그대로)
+  - 인증이 만료·폐기되면 Cloud Shell(학교 계정)에서 `clasp login --no-localhost` 후 `CLASPRC_JSON`을 새 값으로 바꿉니다. 이 값은 채팅·캡처에 올리지 않습니다
+  - `gas/checkin/`(보관용)은 자동 배포 대상이 아닙니다
+- **저장소의 `gas/` 폴더가 원본입니다. GS는 저장소에서만 고칩니다.** 편집기에서 직접 고치면 다음 자동 배포 때 저장소 내용으로 덮어써집니다. 급히 편집기에서 고쳤다면 바로 'GAS 가져오기'로 저장소에 반영합니다.
 
 ## 외부 데이터 의존
 
