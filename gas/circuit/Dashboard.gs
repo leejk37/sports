@@ -13,8 +13,8 @@
  *     classPeople = { day|week|month: { '4학년 해반': ['김*서', …] } } 막대에 마우스를 올리면 보이는 명단(이름 규칙은 축하 소식과 같음)
  *   - 오늘의 숫자 명단 statPeople = { pb: 개인 최고 · acc: 바른 자세(학생별·종목별 %) · streak: 3일 연속 } — [{ w: '4학년 해반', n: 이름, x: 덧붙임 }]
  *   - 학교 누적 거리 도전 2개 (START_DATE부터, 2026-11-09 나눔 — 트레드밀·로잉머신은 각자 카드에)
- *     distance    = 실내자전거 km, 목표 DISTANCE_GOAL_KM(5000) / 스크립트 속성 GOAL_KM · GOAL_NAME
- *     distanceRun = 아침달리기 km, 목표 RUN_GOAL_KM(100)       / 스크립트 속성 RUN_GOAL_KM · RUN_GOAL_NAME
+ *     distance    = 실내자전거 km, 목표 DISTANCE_GOAL_KM(10000) / 스크립트 속성 GOAL_KM · GOAL_NAME
+ *     distanceRun = 아침달리기 km, 목표 RUN_GOAL_KM(500)       / 스크립트 속성 RUN_GOAL_KM · RUN_GOAL_NAME
  *   - 아침달리기 (운동장 NFC 기록대, MorningRun.gs): 오늘 누적 km·참여 인원, 반별 참여율, 축하 소식(처음 도전·개인 최고 = 더 빨리)
  *     '오늘 다녀간 인원'·'어제보다'·'3일 연속'에도 넣음 (2026-11-06). 스포츠실 밖 운동이라 '지금 운동 중'에는 넣지 않음
  *
@@ -41,9 +41,9 @@ const DASH = {
   NOW_MIN: 15,                          // 운동 기록을 이 시간(분) 안에 저장했으면 '지금 운동 중'으로 봄 (이 기기 모드 대비)
   PAST_CACHE_SEC: 21600,                // 지난 날짜 캐시(6시간, CacheService 최대)
   START_DATE: '2026-10-01',             // 누적 거리 도전을 세기 시작한 날
-  DISTANCE_GOAL_KM: 5000,               // 실내자전거 누적 거리 목표 (스크립트 속성 GOAL_KM 이 있으면 그 값)
+  DISTANCE_GOAL_KM: 10000,              // 실내자전거 누적 거리 목표 (2026-12-01 5000→10000) (스크립트 속성 GOAL_KM 이 있으면 그 값)
   DISTANCE_GOAL_NAME: '',               // 제목 (스크립트 속성 GOAL_NAME 이 있으면 그 값, 없으면 '실내자전거 ○km 도전')
-  RUN_GOAL_KM: 100,                     // 아침달리기 누적 거리 목표 (스크립트 속성 RUN_GOAL_KM 이 있으면 그 값)
+  RUN_GOAL_KM: 500,                     // 아침달리기 누적 거리 목표 (2026-12-01 200→500) (스크립트 속성 RUN_GOAL_KM 이 있으면 그 값)
   RUN_GOAL_NAME: '',                    // 제목 (스크립트 속성 RUN_GOAL_NAME 이 있으면 그 값, 없으면 '아침달리기 ○km 도전')
   FEED_MAX: 20,                 // 축하 소식 최대 개수(현황판에서 넘치면 위로 돌아감)
   RIDE_TABS: ['2026', '2026_저학년'],   // 인도어라이딩 시트에서 읽을 탭들 (없는 탭은 건너뜀)
