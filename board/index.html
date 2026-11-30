@@ -222,12 +222,12 @@
     <section id="right">
       <div class="card" id="goal">
         <div class="g">
-          <div class="top"><b id="goalName">🚴 실내자전거 5,000km 도전</b><span><em id="goalKm">0</em> / <span id="goalMax">5,000</span> km</span></div>
+          <div class="top"><b id="goalName">🚴 실내자전거 10,000km 도전</b><span><em id="goalKm">0</em> / <span id="goalMax">10,000</span> km</span></div>
           <div class="bar"><i id="goalBar"></i></div>
           <div class="sub" id="goalSub">10월부터 실내자전거로 달린 거리</div>
         </div>
         <div class="g">
-          <div class="top"><b id="runName">🏃 아침달리기 100km 도전</b><span><em id="runKm">0</em> / <span id="runMax">100</span> km</span></div>
+          <div class="top"><b id="runName">🏃 아침달리기 500km 도전</b><span><em id="runKm">0</em> / <span id="runMax">500</span> km</span></div>
           <div class="bar"><i id="runBar"></i></div>
           <div class="sub" id="runSub">10월부터 아침달리기로 달린 거리</div>
         </div>
@@ -391,8 +391,8 @@ function render(d) {
     $(id + 'Sub').textContent = (g.km >= g.goal ? '🎉 목표 달성! ' : `목표까지 ${fmt(Math.max(0, g.goal - g.km).toFixed(1))}km · `) +
       (past ? `10월부터 ${longDate(d.today)}까지` : `10월부터 ${what}로 달린 거리`);
   };
-  goal('goal', d.distance || { km: 0, goal: 5000 }, '🚴', '실내자전거');
-  goal('run', d.distanceRun || { km: 0, goal: 100 }, '🏃', '아침달리기');
+  goal('goal', d.distance || { km: 0, goal: 10000 }, '🚴', '실내자전거');
+  goal('run', d.distanceRun || { km: 0, goal: 500 }, '🏃', '아침달리기');
 
   // 종목별 오늘 누적 (11칸 + 오늘 기록 수 1칸 = 6×2)
   const by = Object.fromEntries((d.totals || []).map(t => [t.key, t]));
