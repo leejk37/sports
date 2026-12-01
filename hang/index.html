@@ -63,7 +63,7 @@
   #saveState:empty{display:none}
   #saveState.ok{color:var(--good)}
   #saveState.fail{color:var(--warn)}
-  @media (max-width:820px), (orientation:portrait){#main{flex-direction:column}#stage{border-right:0;border-bottom:4px solid var(--yellow)}#side{width:auto;max-height:42%}}
+  @media (max-width:820px){#main{flex-direction:column}#stage{border-right:0;border-bottom:4px solid var(--yellow)}#side{width:auto;max-height:42%}}
 
   /* 제목·단추를 오른쪽 칸 맨 위로 → 카메라가 화면 높이를 모두 씀 (2026-11-16) */
   #side > header{padding:0 0 10px;margin:-8px 0 2px;background:none;border-bottom:2px solid rgba(255,255,255,.18);flex-wrap:wrap;gap:6px}
@@ -88,25 +88,29 @@
   .acts{display:flex;flex-direction:column;gap:14px}
   .acts [hidden]{display:none}
 
-  /* 세로 태블릿 (2026-12-02): 카메라는 그대로 크게, 아래 칸의 고르기·단추는 가로로 한 줄 */
-  @media (orientation:portrait){
-    #side{flex:0 0 auto;max-height:46%;padding:14px 16px;gap:10px}
-    .screen{gap:10px}
-    .screen h2{font-size:22px}
-    .screen h2 br{display:none}
-    .screen p{font-size:15px}
-    #modes{flex-direction:row}
-    .mode{flex:1 1 0;min-width:0;text-align:center;font-size:16px;padding:10px 6px}
-    .mode small{font-size:12px}
-    .mode .adv{display:block;width:max-content;margin:3px auto 0}
-    .acts{flex-direction:row}
-    .acts .btn{flex:1 1 0;min-width:0;font-size:17px;padding:12px 8px;text-align:center}
-    #s-measure{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
-    #s-measure .count{font-size:80px}
-    #s-measure #stopBtn{flex:0 0 auto;font-size:17px;padding:12px 18px}
-    #s-result .count{font-size:72px}
-    .row{font-size:17px;padding:7px 0}
-  }
+  /* 세로 화면 (2026-12-02): 화면이 세로이거나, 자동 회전을 끈 태블릿을 세워 둔 '세로 거치'(body.rot)일 때.
+     카메라는 위에 크게, 아래 칸의 고르기·단추는 가로로 한 줄 */
+  body.vert #main{flex-direction:column}
+  body.vert #stage{border-right:0;border-bottom:4px solid var(--yellow)}
+  body.vert #side{width:auto;flex:0 0 auto;max-height:46%;padding:14px 16px;gap:10px}
+  body.vert .screen{gap:10px}
+  body.vert .screen h2{font-size:22px}
+  body.vert .screen h2 br{display:none}
+  body.vert .screen p{font-size:15px}
+  body.vert #modes{flex-direction:row}
+  body.vert .mode{flex:1 1 0;min-width:0;text-align:center;font-size:16px;padding:10px 6px}
+  body.vert .mode small{font-size:12px}
+  body.vert .mode .adv{display:block;width:max-content;margin:3px auto 0}
+  body.vert .acts{flex-direction:row}
+  body.vert .acts .btn{flex:1 1 0;min-width:0;font-size:17px;padding:12px 8px;text-align:center}
+  body.vert #s-measure{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  body.vert #s-measure .count{font-size:80px}
+  body.vert #s-measure #stopBtn{flex:0 0 auto;font-size:17px;padding:12px 18px}
+  body.vert #s-result .count{font-size:72px}
+  body.vert .row{font-size:17px;padding:7px 0}
+  body.vert #big{font-size:min(22vw,220px)}
+  /* 세로 거치: 화면은 가로로 고정된 채 태블릿만 세움 → 앱 전체를 90° 돌려 그림 (크기는 JS가 맞춤) */
+  body.rot #app{position:fixed;top:0;left:0;transform-origin:0 0}
 </style>
 <script src="../config.js"></script>
 </head>
@@ -125,6 +129,7 @@
     <aside id="side">
       <header>
         <h1>행잉</h1><span id="who"></span><i class="hbr"></i>
+        <button class="hbtn" id="rotBtn" title="화면 자동 회전을 끈 태블릿을 세워 둘 때">↻ 세로 거치</button>
         <button class="hbtn" id="flip">카메라 전환</button>
         <button class="hbtn" id="cancel">처음으로</button>
       </header>
@@ -239,6 +244,31 @@ const qrCanvas = document.createElement('canvas'), qrCtx = qrCanvas.getContext('
 let mode = 'loading', method = (() => { try { const m = new URLSearchParams(location.search).get('mode') || localStorage.getItem('hangMethod'); return METHOD_NAME[m] ? m : 'hang'; } catch (e) { return 'hang'; } })();
 let K = null;   // 무릎 들기 상태 (startMeasure에서 만듦)
 let pose, stream, facing = localStorage.getItem('hangFacing') || 'user';
+/* 세로 거치 (2026-12-02): 화면 자동 회전을 끈 태블릿을 세워 두면 화면은 가로 그대로라 영상·글자가 옆으로 누움.
+   ROT = 앱을 돌려 그릴 각도(−90: 태블릿 왼쪽 끝이 위 · 90: 오른쪽 끝이 위 · 0: 안 돌림). 카메라 영상은 반대로 돌려 사람이 바로 서게 한 뒤 판정.
+   태블릿마다 기억(hangRot), 머리줄 '↻ 세로 거치' 단추로 바꿈, ?rot=-90|90|0 */
+let ROT = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('rot');
+    if (q != null) localStorage.setItem('hangRot', String(Number(q) || 0));
+    const v = Number(localStorage.getItem('hangRot'));
+    return v === 90 || v === -90 ? v : 0;
+  } catch (e) { return 0; }
+})();
+const srcCanvas = document.createElement('canvas'), srcCtx = srcCanvas.getContext('2d');   // 바로 세운 카메라 영상 (판정에 씀)
+function applyLayout() {
+  const b = document.body, app = $('app');
+  b.classList.toggle('rot', ROT !== 0);
+  b.classList.toggle('vert', ROT !== 0 || matchMedia('(orientation: portrait)').matches);
+  if (ROT) {
+    const W = innerWidth, H = innerHeight;
+    app.style.width = H + 'px'; app.style.height = W + 'px';
+    app.style.transform = ROT === -90 ? `translateY(${H}px) rotate(-90deg)` : `translateX(${W}px) rotate(90deg)`;
+  } else { app.style.width = app.style.height = app.style.transform = ''; }
+  $('rotBtn').textContent = ROT ? '↻ 세로 거치 ' + (ROT === -90 ? '①' : '②') : '↻ 세로 거치';
+}
+addEventListener('resize', applyLayout);
+matchMedia('(orientation: portrait)').addEventListener('change', applyLayout);
 let email = '', clientId = '';
 let S0 = null, lastS = null, cdTimer = null, cdLostSince = null;
 let hangSince = null, startAt = 0, lastGoodAt = 0, badSince = null, lastSeenAt = 0;
@@ -286,7 +316,11 @@ async function startCamera() {
   });
   video.srcObject = stream;
   await video.play();
-  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  fitCanvas();
+}
+function fitCanvas() {   // 캔버스 = 바로 세운 영상 크기 (세로 거치면 가로·세로가 바뀜)
+  const w = ROT ? video.videoHeight : video.videoWidth, h = ROT ? video.videoWidth : video.videoHeight;
+  if (w && (canvas.width !== w || canvas.height !== h)) { canvas.width = srcCanvas.width = w; canvas.height = srcCanvas.height = h; }
 }
 
 /* ===== 자세 분석 ===== */
@@ -321,7 +355,9 @@ function analyze(lm) {
   };
 }
 /* 철봉선: 화면 높이에 대한 비율(0~1), 태블릿마다 기억. 맞춰 두면 손목이 철봉선 가까이 있어야 '잡음' */
-let barY = (() => { try { const v = Number(localStorage.getItem('hangBar')); return v > 0 && v < 1 ? v : null; } catch (e) { return null; } })();
+const barKey = () => ROT ? 'hangBar' + ROT : 'hangBar';   // 세로 거치는 영상 방향이 달라 철봉선을 따로 기억
+const loadBar = () => { try { const v = Number(localStorage.getItem(barKey())); return v > 0 && v < 1 ? v : null; } catch (e) { return null; } };
+let barY = loadBar();
 { // ?grip=1.0 처럼 넓게 잡기 기준도 기억 (?grip=0 이면 기본값)
   const g = new URLSearchParams(location.search).get('grip');
   try { if (g === '0') localStorage.removeItem('hangGrip'); else if (g) localStorage.setItem('hangGrip', g); } catch (e) {}
@@ -337,10 +373,23 @@ let barY = (() => { try { const v = Number(localStorage.getItem('hangBar')); ret
 const handUp = (w, r) => !!w && (barY != null ? Math.abs(w.y - barY * canvas.height) < CONFIG.BAR_TOL * r.S : w.y < r.nose.y);   // 철봉선 띠 안(없으면 코보다 위)
 /* ===== 그리기 ===== */
 const mirror = () => facing === 'user';
+function frameSrc() {   // 판정·그리기에 쓸 영상: 세로 거치면 영상을 돌려 사람이 바로 서게
+  if (!ROT) return video;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  srcCtx.save();
+  if (ROT === -90) { srcCtx.translate(vh, 0); srcCtx.rotate(Math.PI / 2); }   // 영상 왼쪽 → 위
+  else { srcCtx.translate(0, vw); srcCtx.rotate(-Math.PI / 2); }             // 영상 오른쪽 → 위
+  srcCtx.drawImage(video, 0, 0, vw, vh);
+  srcCtx.restore();
+  return srcCanvas;
+}
+let frame = null;
 function drawVideo() {
+  fitCanvas();
+  frame = frameSrc();
   ctx.save();
   if (mirror()) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
   ctx.restore();
 }
 function drawPose(r, live) {
@@ -401,7 +450,7 @@ function loop() {
   if (video.currentTime === lastVideoTime) { if (lastDraw) drawPose(...lastDraw); else drawBar(); return; }   // 새 프레임이 없을 때도 선·뼈대를 다시 그려 깜빡이지 않게
   lastVideoTime = video.currentTime;
 
-  const lm = pose.detectForVideo(video, now).landmarks?.[0];
+  const lm = pose.detectForVideo(frame || video, now).landmarks?.[0];
   if (!lm || !analyzeOk(lm)) {
     lastDraw = null; lastR = null;
     drawBar();
@@ -697,13 +746,16 @@ $('barBtn').onclick = () => {
   else setLineSetting(true);
 };
 $('barClear').onclick = () => {
-  barY = null; try { localStorage.removeItem('hangBar'); } catch (e) {}
+  barY = null; try { localStorage.removeItem(barKey()); } catch (e) {}
   flash('철봉선을 지웠어요'); setLineSetting(true);
 };
-function canvasY(e) {   // 누른 곳 → 캔버스 y(픽셀). object-fit: contain 여백 빼기
-  const rc = canvas.getBoundingClientRect(), k = Math.min(rc.width / canvas.width, rc.height / canvas.height);
-  const top = rc.top + (rc.height - canvas.height * k) / 2;
-  return (e.clientY - top) / k;
+function canvasY(e) {   // 누른 곳 → 캔버스 y(픽셀). 세로 거치(돌려 그림)·object-fit: contain 여백 빼기
+  const rc = canvas.getBoundingClientRect(), cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+  const dx = e.clientX - (rc.left + rc.width / 2), dy = e.clientY - (rc.top + rc.height / 2);
+  const t = -ROT * Math.PI / 180;                       // 화면 좌표 → 앱 안 좌표 (돌린 만큼 되돌림)
+  const ly = ch / 2 + dx * Math.sin(t) + dy * Math.cos(t);
+  const k = Math.min(cw / canvas.width, ch / canvas.height);
+  return (ly - (ch - canvas.height * k) / 2) / k;
 }
 function moveLine(y) {
   const H = canvas.height;
@@ -723,13 +775,21 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => { if (lineSetting && dragLine) { e.preventDefault(); moveLine(canvasY(e)); } });
 const endDrag = () => {
   if (!dragLine) return;
-  try { localStorage.setItem('hangBar', String(barY)); } catch (err) {}
+  try { localStorage.setItem(barKey(), String(barY)); } catch (err) {}
   dragLine = null; $('barClear').hidden = barY == null; setHint('노란 선을 위아래로 끌어 맞춰요');
 };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 $('again').onclick = () => toWait(method);
 $('retrySave').onclick = save;
+$('rotBtn').onclick = () => {   // 안 돌림 → ① 왼쪽 끝이 위 → ② 오른쪽 끝이 위 → 안 돌림
+  ROT = ROT === 0 ? -90 : ROT === -90 ? 90 : 0;
+  try { localStorage.setItem('hangRot', String(ROT)); } catch (e) {}
+  barY = loadBar(); lastDraw = null;
+  applyLayout(); fitCanvas();
+  flash(ROT ? '세로 거치 ' + (ROT === -90 ? '①' : '②') + ' — 글자가 바로 보이면 그대로 써요' : '세로 거치 끔', true);
+};
+applyLayout();
 $('flip').onclick = async () => {
   facing = facing === 'user' ? 'environment' : 'user';
   localStorage.setItem('hangFacing', facing);
