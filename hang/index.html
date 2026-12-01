@@ -161,6 +161,7 @@
         <div class="acts">
           <button class="btn line" id="barBtn">📏 철봉선 맞추기</button>
           <button class="btn line" id="barClear" hidden>철봉선 지우기</button>
+          <button class="btn line" id="camFlipBtn" hidden>🔃 카메라 위아래</button>
           <button class="btn line" id="forceStart">바로 시작</button>
         </div>
       </section>
@@ -268,6 +269,7 @@ function applyLayout() {
     app.style.width = H + 'px'; app.style.height = W + 'px';
     app.style.transform = ROT === -90 ? `translateY(${H}px) rotate(-90deg)` : `translateX(${W}px) rotate(90deg)`;
   } else { app.style.width = app.style.height = app.style.transform = ''; }
+  $('camFlipBtn').hidden = !ROT;
   const n = ROT === -90 ? '①' : ROT === 90 ? '②' : '';
   $('rotBtn').textContent = rotPref === 'auto' ? '↻ 자동' + (n ? ' ' + n : '') : n ? '↻ 세로 거치 ' + n : '↻ 가로';
 }
@@ -399,13 +401,17 @@ function frameSrc() {   // 판정·그리기에 쓸 영상: 세로 거치면 영
   if (!ROT) return video;
   const vw = video.videoWidth, vh = video.videoHeight;
   srcCtx.save();
-  if (ROT === -90) { srcCtx.translate(vh, 0); srcCtx.rotate(Math.PI / 2); }   // 영상 왼쪽 → 위
-  else { srcCtx.translate(0, vw); srcCtx.rotate(-Math.PI / 2); }             // 영상 오른쪽 → 위
+  if ((ROT === -90) !== camFlip()) { srcCtx.translate(vh, 0); srcCtx.rotate(Math.PI / 2); }   // 영상 왼쪽 → 위
+  else { srcCtx.translate(0, vw); srcCtx.rotate(-Math.PI / 2); }                             // 영상 오른쪽 → 위
   srcCtx.drawImage(video, 0, 0, vw, vh);
   srcCtx.restore();
   return srcCanvas;
 }
 let frame = null;
+/* 카메라 위아래 (2026-12-02): 화면 회전을 끈 채 세우면 태블릿에 따라 영상이 거꾸로 들어옴(스포츠실 태블릿: 메뉴는 바른데 영상만 거꾸로).
+   기본은 뒤집음, 대기 화면 '🔃 카메라 위아래'로 바꿈. 방향(①·②)마다 태블릿에 기억 hangCamFlip-90·hangCamFlip90 */
+const camFlipKey = () => 'hangCamFlip' + ROT;
+const camFlip = () => { try { return localStorage.getItem(camFlipKey()) !== '0'; } catch (e) { return true; } };
 function drawVideo() {
   fitCanvas();
   frame = frameSrc();
@@ -809,6 +815,10 @@ $('rotBtn').onclick = () => {   // 자동 → ① 왼쪽 끝이 위 → ② 오�
   try { localStorage.setItem('hangRot', String(rotPref)); } catch (e) {}
   setRot(rotPref === 'auto' ? ROT : rotPref);
   flash(rotPref === 'auto' ? '자동 — 태블릿을 세우면 저절로 돌아가요' : rotPref ? '세로 거치 ' + (rotPref === -90 ? '①' : '②') + ' 고정' : '가로 고정', true);
+};
+$('camFlipBtn').onclick = () => {
+  try { localStorage.setItem(camFlipKey(), camFlip() ? '0' : '1'); } catch (e) {}
+  lastDraw = null; flash('카메라 위아래를 바꿨어요', true);
 };
 applyLayout();
 $('flip').onclick = async () => {
