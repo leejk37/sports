@@ -129,7 +129,7 @@
     <aside id="side">
       <header>
         <h1>행잉</h1><span id="who"></span><i class="hbr"></i>
-        <button class="hbtn" id="rotBtn" title="화면 자동 회전을 끈 태블릿을 세워 둘 때">↻ 세로 거치</button>
+        <button class="hbtn" id="rotBtn" title="자동: 태블릿을 세우면 저절로 세로 배치 · 누르면 ①·②·가로 고정">↻ 자동</button>
         <button class="hbtn" id="flip">카메라 전환</button>
         <button class="hbtn" id="cancel">처음으로</button>
       </header>
@@ -247,14 +247,17 @@ let pose, stream, facing = localStorage.getItem('hangFacing') || 'user';
 /* 세로 거치 (2026-12-02): 화면 자동 회전을 끈 태블릿을 세워 두면 화면은 가로 그대로라 영상·글자가 옆으로 누움.
    ROT = 앱을 돌려 그릴 각도(−90: 태블릿 왼쪽 끝이 위 · 90: 오른쪽 끝이 위 · 0: 안 돌림). 카메라 영상은 반대로 돌려 사람이 바로 서게 한 뒤 판정.
    태블릿마다 기억(hangRot), 머리줄 '↻ 세로 거치' 단추로 바꿈, ?rot=-90|90|0 */
-let ROT = (() => {
+// 자동(기본, 2026-12-02): 중력 센서로 위쪽을 알아내 세워 두면 저절로 돌림. 단추로 자동 → ① → ② → 가로(끔)
+let rotPref = (() => {
   try {
     const q = new URLSearchParams(location.search).get('rot');
-    if (q != null) localStorage.setItem('hangRot', String(Number(q) || 0));
-    const v = Number(localStorage.getItem('hangRot'));
-    return v === 90 || v === -90 ? v : 0;
-  } catch (e) { return 0; }
+    if (q != null) localStorage.setItem('hangRot', q === 'auto' ? 'auto' : String(Number(q) || 0));
+    const v = localStorage.getItem('hangRot');
+    if (v == null || v === 'auto') return 'auto';
+    return Number(v) === 90 || Number(v) === -90 ? Number(v) : 0;
+  } catch (e) { return 'auto'; }
 })();
+let ROT = rotPref === 'auto' ? 0 : rotPref;
 const srcCanvas = document.createElement('canvas'), srcCtx = srcCanvas.getContext('2d');   // 바로 세운 카메라 영상 (판정에 씀)
 function applyLayout() {
   const b = document.body, app = $('app');
@@ -265,9 +268,28 @@ function applyLayout() {
     app.style.width = H + 'px'; app.style.height = W + 'px';
     app.style.transform = ROT === -90 ? `translateY(${H}px) rotate(-90deg)` : `translateX(${W}px) rotate(90deg)`;
   } else { app.style.width = app.style.height = app.style.transform = ''; }
-  $('rotBtn').textContent = ROT ? '↻ 세로 거치 ' + (ROT === -90 ? '①' : '②') : '↻ 세로 거치';
+  const n = ROT === -90 ? '①' : ROT === 90 ? '②' : '';
+  $('rotBtn').textContent = rotPref === 'auto' ? '↻ 자동' + (n ? ' ' + n : '') : n ? '↻ 세로 거치 ' + n : '↻ 가로';
 }
 addEventListener('resize', applyLayout);
+function setRot(v) { ROT = v; barY = loadBar(); lastDraw = null; applyLayout(); fitCanvas(); }
+/* 중력 센서: accelerationIncludingGravity는 기기 기준(자연 방향) '위쪽' 벡터 → 지금 화면 방향(screen.orientation.angle)으로 바꿔
+   위쪽이 화면 왼쪽이면 ①(−90), 오른쪽이면 ②(90), 화면 위쪽이면 돌리지 않음. 0.7초 같은 방향이어야 바꾸고, 측정 중엔 안 바꿈 */
+let autoCand = null, autoSince = 0;
+addEventListener('devicemotion', e => {
+  if (rotPref !== 'auto') return;
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x == null || g.y == null) return;
+  const a = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
+  const ux = g.x * Math.cos(a) - g.y * Math.sin(a), uy = g.x * Math.sin(a) + g.y * Math.cos(a);
+  let want = null;
+  if (Math.abs(ux) > 6 && Math.abs(ux) > Math.abs(uy) * 1.5) want = ux < 0 ? -90 : 90;
+  else if (Math.abs(uy) > 6 && Math.abs(uy) > Math.abs(ux) * 1.5) want = 0;
+  if (want == null || want === ROT) { autoCand = null; return; }   // 눕혀 둠(화면이 하늘을 봄)·그대로면 바꾸지 않음
+  const now = performance.now();
+  if (autoCand !== want) { autoCand = want; autoSince = now; return; }
+  if (now - autoSince > 700 && !['countdown', 'measure'].includes(mode)) { autoCand = null; setRot(want); }
+});
 matchMedia('(orientation: portrait)').addEventListener('change', applyLayout);
 let email = '', clientId = '';
 let S0 = null, lastS = null, cdTimer = null, cdLostSince = null;
@@ -782,12 +804,11 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 $('again').onclick = () => toWait(method);
 $('retrySave').onclick = save;
-$('rotBtn').onclick = () => {   // 안 돌림 → ① 왼쪽 끝이 위 → ② 오른쪽 끝이 위 → 안 돌림
-  ROT = ROT === 0 ? -90 : ROT === -90 ? 90 : 0;
-  try { localStorage.setItem('hangRot', String(ROT)); } catch (e) {}
-  barY = loadBar(); lastDraw = null;
-  applyLayout(); fitCanvas();
-  flash(ROT ? '세로 거치 ' + (ROT === -90 ? '①' : '②') + ' — 글자가 바로 보이면 그대로 써요' : '세로 거치 끔', true);
+$('rotBtn').onclick = () => {   // 자동 → ① 왼쪽 끝이 위 → ② 오른쪽 끝이 위 → 가로(안 돌림) → 자동
+  rotPref = rotPref === 'auto' ? -90 : rotPref === -90 ? 90 : rotPref === 90 ? 0 : 'auto';
+  try { localStorage.setItem('hangRot', String(rotPref)); } catch (e) {}
+  setRot(rotPref === 'auto' ? ROT : rotPref);
+  flash(rotPref === 'auto' ? '자동 — 태블릿을 세우면 저절로 돌아가요' : rotPref ? '세로 거치 ' + (rotPref === -90 ? '①' : '②') + ' 고정' : '가로 고정', true);
 };
 applyLayout();
 $('flip').onclick = async () => {
