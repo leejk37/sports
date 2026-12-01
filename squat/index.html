@@ -460,7 +460,7 @@ function analyze(lm) {
   if (mode !== "run") return;
 
   if (!rep.down) {
-    if (k < CONFIG.UP_ANGLE - 15) rep = { down: true, minKnee: k, maxLean: 0, maxFwd: 0 };
+    if (k < CONFIG.UP_ANGLE - 15) rep = { down: true, minKnee: k, maxLean: 0, maxFwd: 0, counted: false };
     return;
   }
   rep.minKnee = Math.min(rep.minKnee, k);
@@ -469,13 +469,12 @@ function analyze(lm) {
     if (f) rep.maxFwd = Math.max(rep.maxFwd, f.fwd);    // 무릎이 발끝을 넘은 정도
   }
   if (over) setHint("엉덩이를 뒤로! 무릎이 발끝을 넘었어요", true);   // 앉는 중에 바로 알려 줌
+  const showNums = () => { $("goodNow").textContent = setGood; $("depthNow").textContent = badDepth; $("kneeNow").textContent = badKnee; $("backNow").textContent = badBack; };
 
-  if (k >= CONFIG.UP_ANGLE) {           // 끝까지 일어섰을 때만 1회 판정
-    rep.down = false;
-    if (rep.minKnee > CONFIG.IGNORE_ANGLE) return;
-    if (rep.minKnee > CONFIG.DOWN_ANGLE) {
-      badDepth++; flash("더 깊이!", "bad"); beep(260);
-    } else if (kneeOn && rep.maxFwd > CONFIG.MAX_KNEE_FWD) {
+  // 런지처럼 충분히 내려가는 순간 소리와 함께 1회 판정 (2026-12-02). 그때까지 무릎·허리를 봄
+  if (!rep.counted && k <= CONFIG.DOWN_ANGLE) {
+    rep.counted = true;
+    if (kneeOn && rep.maxFwd > CONFIG.MAX_KNEE_FWD) {
       badKnee++; flash("엉덩이 뒤로!", "bad"); beep(260);
     } else if (rep.maxLean > CONFIG.MAX_LEAN) {
       badBack++; flash("허리 펴기!", "bad"); beep(260);
@@ -483,7 +482,15 @@ function analyze(lm) {
       good++; setGood++; flash("좋아요!", "good"); beep(880);
     }
     lastRepAt = performance.now();
-    $("goodNow").textContent = setGood; $("depthNow").textContent = badDepth; $("kneeNow").textContent = badKnee; $("backNow").textContent = badBack;
+    showNums();
+  }
+
+  if (k >= CONFIG.UP_ANGLE) {           // 다시 일어서야 다음 회
+    rep.down = false;
+    if (rep.counted || rep.minKnee > CONFIG.IGNORE_ANGLE) return;
+    badDepth++; flash("더 깊이!", "bad"); beep(260);   // 기준까지 못 내려가고 일어섬
+    lastRepAt = performance.now();
+    showNums();
   }
 }
 
