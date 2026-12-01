@@ -85,6 +85,28 @@
   #subNum:empty{display:none}
   #nextSide{font-size:34px;font-weight:900;color:var(--yellow)}
   #nextSide:empty{display:none}
+  .acts{display:flex;flex-direction:column;gap:14px}
+  .acts [hidden]{display:none}
+
+  /* 세로 태블릿 (2026-12-02): 카메라는 그대로 크게, 아래 칸의 고르기·단추는 가로로 한 줄 */
+  @media (orientation:portrait){
+    #side{flex:0 0 auto;max-height:46%;padding:14px 16px;gap:10px}
+    .screen{gap:10px}
+    .screen h2{font-size:22px}
+    .screen h2 br{display:none}
+    .screen p{font-size:15px}
+    #modes{flex-direction:row}
+    .mode{flex:1 1 0;min-width:0;text-align:center;font-size:16px;padding:10px 6px}
+    .mode small{font-size:12px}
+    .mode .adv{display:block;width:max-content;margin:3px auto 0}
+    .acts{flex-direction:row}
+    .acts .btn{flex:1 1 0;min-width:0;font-size:17px;padding:12px 8px;text-align:center}
+    #s-measure{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    #s-measure .count{font-size:80px}
+    #s-measure #stopBtn{flex:0 0 auto;font-size:17px;padding:12px 18px}
+    #s-result .count{font-size:72px}
+    .row{font-size:17px;padding:7px 0}
+  }
 </style>
 <script src="../config.js"></script>
 </head>
@@ -113,7 +135,7 @@
       </section>
 
       <section class="screen" id="s-scan">
-        <h2>QR 이름표를<br>카메라에 보여 주세요</h2>
+        <h2>QR 이름표를 <br>카메라에 보여 주세요</h2>
         <p>이름표가 확인되면 바로 철봉 잡기 화면으로 넘어가요.</p>
       </section>
 
@@ -123,7 +145,7 @@
       </section>
 
       <section class="screen" id="s-wait">
-        <h2 id="waitTitle">철봉을<br>두 손으로 잡아요</h2>
+        <h2 id="waitTitle">철봉을 <br>두 손으로 잡아요</h2>
         <p id="waitText">두 손이 머리 위 철봉을 잡으면 3-2-1이 시작돼요.</p>
         <div id="modes">
           <button class="mode" data-m="hang">🧗 매달리기<small>바르게 매달린 시간(초)</small></button>
@@ -131,9 +153,11 @@
           <button class="mode" data-m="oblique">↔️ 좌우 무릎 들기<span class="adv">어드밴스드</span><small>왼쪽·오른쪽 번갈아 비틀어 올리기 · 무릎 들기 반동 없이 8회 되면 도전</small></button>
         </div>
         <div id="waitState"></div>
-        <button class="btn line" id="barBtn">📏 철봉선 맞추기</button>
-        <button class="btn line" id="barClear" hidden>철봉선 지우기</button>
-        <button class="btn line" id="forceStart">바로 시작</button>
+        <div class="acts">
+          <button class="btn line" id="barBtn">📏 철봉선 맞추기</button>
+          <button class="btn line" id="barClear" hidden>철봉선 지우기</button>
+          <button class="btn line" id="forceStart">바로 시작</button>
+        </div>
       </section>
 
       <section class="screen" id="s-measure">
@@ -149,8 +173,10 @@
         <div class="rows" id="resRows"></div>
         <div id="saveState"></div>
         <button class="btn line" id="retrySave" hidden>다시 저장</button>
-        <button class="btn" id="again">한 번 더</button>
-        <button class="btn line" id="next">다음 학생</button>
+        <div class="acts">
+          <button class="btn" id="again">한 번 더</button>
+          <button class="btn line" id="next">다음 학생</button>
+        </div>
       </section>
     </aside>
   </div>
